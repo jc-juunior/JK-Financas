@@ -174,6 +174,7 @@ nav button[aria-current=page]{color:var(--ink);background:var(--card)}
 .sheet h3{margin:0 0 12px;font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:700}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--card);padding:4px;border-radius:14px}
 .seg label{position:relative}
+.seg2{grid-template-columns:1fr 1fr}
 .seg input{position:absolute;opacity:0}
 .seg span{display:grid;place-items:center;height:44px;border-radius:10px;font-weight:700;font-size:14px}
 .seg input:checked+span{background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.15)}
@@ -200,12 +201,18 @@ nav button[aria-current=page]{color:var(--ink);background:var(--card)}
       <label class="f"><span id="fValL">Valor (R$)</span><input id="fVal" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
       <label class="f"><span>Vencimento</span><input id="fVenc" type="date"></label>
     </div>
+    <div id="fFutW" class="f" hidden><span>Aplicar a alteração em</span>
+      <div class="seg seg2" role="radiogroup" aria-label="Aplicar a alteração em">
+        <label><input type="radio" name="escopo" value="este" checked><span>Só este mês</span></label>
+        <label><input type="radio" name="escopo" value="prox"><span>Este e os próximos</span></label>
+      </div>
+      <p class="note" id="fFutTxt"></p>
+    </div>
     <div class="two">
       <label class="f"><span>Categoria</span><select id="fCat"></select></label>
       <label class="f" id="fParcW"><span>Parcelas</span><input id="fParc" type="number" min="1" max="120" value="1" inputmode="numeric"></label>
     </div>
     <label class="chk" id="fRecW"><input type="checkbox" id="fRec"><span>Repete todo mês, no mesmo dia (cria os próximos 12 meses)</span></label>
-    <label class="chk" id="fFutW" hidden><input type="checkbox" id="fFut"><span>Aplicar também aos próximos meses</span></label>
     <label class="f"><span>Observação (opcional)</span><input id="fObs" maxlength="100" autocomplete="off"></label>
     <label class="chk"><input type="checkbox" id="fPago"><span id="fPagoL">Já foi pago</span></label>
     <p class="err" id="fErr" role="alert"></p>
@@ -293,17 +300,17 @@ $('#fCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
 function tipoSel(){return document.querySelector('input[name=tipo]:checked').value}
 function syncForm(){const t=tipoSel();$('#fPagoL').textContent=t==='receber'?'Já foi recebido':'Já foi pago';const rec=$('#fRec').checked;$('#fParcW').hidden=!!editing||rec;if(rec)$('#fParc').value=1;$('#fRecW').hidden=!!editing||Number($('#fParc').value)>1;
   $('#fValL').textContent=Number($('#fParc').value)>1?'Valor da parcela (R$)':rec?'Valor mensal (R$)':'Valor (R$)'}
-function openForm(it){
+function openForm(it,conf){
   editing=it||null;delArm=false;$('#fErr').textContent='';
-  $('#fTit').textContent=it?'Editar lançamento':'Novo lançamento';
+  $('#fTit').textContent=conf?(it.tipo==='receber'?'Quanto você recebeu?':'Quanto você pagou?'):it?'Editar lançamento':'Novo lançamento';
   document.querySelector(`input[name=tipo][value="${it?it.tipo:'pagar'}"]`).checked=true;
   $('#fDesc').value=it?it.desc:'';$('#fVal').value=it?(it.valor/100).toFixed(2).replace('.',','):'';
   $('#fVenc').value=it?it.venc:(month===today().slice(0,7)?today():month+'-10');
   $('#fCat').value=it?it.cat:'Pessoal';$('#fObs').value=it?it.obs||'':'';$('#fPago').checked=!!(it&&it.pago);
-  $('#fParc').value=1;$('#fRec').checked=false;$('#fFut').checked=false;
-  const fut=it?futuros(it).length:0;$('#fFutW').hidden=!fut;$('#fDelAll').hidden=!fut;$('#fDelAll').textContent='Excluir este e os próximos';
+  $('#fParc').value=1;$('#fRec').checked=false;document.querySelector('input[name=escopo][value=este]').checked=true;
+  const fut=it?futuros(it).length:0;$('#fFutW').hidden=!fut;$('#fFutTxt').textContent=fut?`Ex.: recebeu mais este mês? Escolha "Só este mês". Teve aumento fixo? Escolha "Este e os próximos" (${fut} ${fut>1?'meses':'mês'} à frente).`:'';$('#fDelAll').hidden=!fut;$('#fDelAll').textContent='Excluir este e os próximos';
   $('#fDel').hidden=!it;$('#fDel').textContent=fut?'Excluir só este':'Excluir';
-  syncForm();$('#ov').hidden=false;setTimeout(()=>$('#fDesc').focus(),50);
+  if(conf)$('#fPago').checked=true;syncForm();$('#ov').hidden=false;setTimeout(()=>{if(conf){$('#fVal').focus();$('#fVal').select()}else $('#fDesc').focus()},50);
 }
 function closeForm(){$('#ov').hidden=true;editing=null}
 const sensivel=s=>/\d{9,}/.test(String(s).replace(/[\s.\-\/]/g,''));
@@ -320,7 +327,7 @@ $('#form').addEventListener('submit',e=>{
   const base={tipo:tipoSel(),desc,cat:$('#fCat').value,valor,obs,pago:$('#fPago').checked};
   if(editing){
     const list=[{...editing,...base,venc,pagoEm:base.pago?(editing.pagoEm||today()):null,atualizado:Date.now()}];
-    if($('#fFut').checked){const {pago,...resto}=base;for(const f of futuros(editing))list.push({...f,...resto,atualizado:Date.now()})}
+    if(document.querySelector('input[name=escopo]:checked').value==='prox'){const {pago,...resto}=base;for(const f of futuros(editing))list.push({...f,...resto,atualizado:Date.now()})}
     put(list);toast(list.length>1?`${list.length} meses atualizados`:'Lançamento atualizado');
   }else{
     const rec=$('#fRec').checked,qt=rec?12:n,g=Date.now().toString(36)+Math.random().toString(36).slice(2,6),list=[];
@@ -346,7 +353,7 @@ $('#prev').addEventListener('click',()=>{month=addMonths(month+'-01',-1).slice(0
 $('#next').addEventListener('click',()=>{month=addMonths(month+'-01',1).slice(0,7);render()});
 $('#chips').addEventListener('click',e=>{const x=e.target.closest('[data-f]');if(!x)return;filtro=x.dataset.f;document.querySelectorAll('#chips button').forEach(c=>c.setAttribute('aria-pressed',c===x));render()});
 document.addEventListener('click',e=>{
-  const ck=e.target.closest('[data-ck]');if(ck){const it=items.find(i=>i.id===ck.dataset.ck);if(it){const p=!it.pago;put([{...it,pago:p,pagoEm:p?today():null}]);toast(p?(it.tipo==='receber'?'Marcado como recebido':'Marcado como pago'):'Marcado como pendente')}return}
+  const ck=e.target.closest('[data-ck]');if(ck){const it=items.find(i=>i.id===ck.dataset.ck);if(it&&!it.pago&&it.rec){openForm(it,true);return}if(it){const p=!it.pago;put([{...it,pago:p,pagoEm:p?today():null}]);toast(p?(it.tipo==='receber'?'Marcado como recebido':'Marcado como pago'):'Marcado como pendente')}return}
   const ed=e.target.closest('[data-ed]');if(ed){const it=items.find(i=>i.id===ed.dataset.ed);if(it)openForm(it)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'){const ed=e.target.closest&&e.target.closest('[data-ed]');if(ed){const it=items.find(i=>i.id===ed.dataset.ed);if(it)openForm(it)}}});
