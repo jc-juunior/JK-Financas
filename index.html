@@ -407,6 +407,7 @@ let tickers=lget(AK,['BBSE3','MGLU3','PETR4']),cache=lget(CK,{}),carregando=fals
 if(Array.isArray(tickers)&&tickers.join()==='BBSE3,MGLU3,CPLE11'){tickers=['BBSE3','MGLU3','PETR4'];delete cache.CPLE11;lset(AK,tickers);lset(CK,cache)}
 const CRIPTO={BTC:['bitcoin','Bitcoin'],ETH:['ethereum','Ethereum'],SOL:['solana','Solana']};
 if(!lget('jk.btcAdd',false)){if(!tickers.includes('BTC'))tickers.push('BTC');lset(AK,tickers);lset('jk.btcAdd',true)}
+if(!lget('jk.ethSolAdd',false)){for(const c of ['ETH','SOL'])if(!tickers.includes(c))tickers.push(c);lset(AK,tickers);lset('jk.ethSolAdd',true)}
 const LIVRES=['PETR4','VALE3','MGLU3','ITUB4'];
 const token=()=>{try{return localStorage.getItem(TK)||''}catch(e){return''}};
 const pct=n=>(n>0?'+':'')+n.toFixed(2).replace('.',',')+'%';
