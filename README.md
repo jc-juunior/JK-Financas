@@ -12,6 +12,7 @@ App simples de finanças pessoais para celular: registre **dívidas**, **contas 
 - Bloqueio de números longos (CPF, cartão, conta) nas descrições
 - Backup e restauração por texto (copiar/colar)
 - Painel de ações da B3 (BBSE3, MGLU3, PETR4…) com cotações via brapi.dev, atraso de até 30 minutos
+- Bitcoin, Ethereum e Solana em reais, com variação de 24h (CoinGecko, sem chave)
 - Tema claro e escuro, nas cores da marca JK
 
 ## Arquivos

@@ -176,8 +176,8 @@ textarea{width:100%;min-height:90px;border:1px solid var(--ln);border-radius:12p
 </style>
 <section id="v-acoes" hidden>
   <div class="acoes-top"><h2>Ações</h2><button class="btn sm sec" id="atualizar">Atualizar</button></div>
-  <p class="note" id="acoesInfo">Cotações da B3 com atraso de até 30 minutos, via brapi.dev.</p>
-  <form class="addt" id="addt" novalidate><input id="novoT" maxlength="8" placeholder="Ex.: PETR4" aria-label="Código da ação" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>
+  <p class="note" id="acoesInfo">Ações da B3 com atraso de até 30 minutos (brapi.dev). Criptomoedas em reais, atualizadas a cada poucos minutos (CoinGecko).</p>
+  <form class="addt" id="addt" novalidate><input id="novoT" maxlength="8" placeholder="Ex.: PETR4 ou BTC" aria-label="Código da ação" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>
   <div id="acoes"></div>
   <p class="note" id="acoesAviso"></p>
 </section>
@@ -405,6 +405,8 @@ const lget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}c
 const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let tickers=lget(AK,['BBSE3','MGLU3','PETR4']),cache=lget(CK,{}),carregando=false;
 if(Array.isArray(tickers)&&tickers.join()==='BBSE3,MGLU3,CPLE11'){tickers=['BBSE3','MGLU3','PETR4'];delete cache.CPLE11;lset(AK,tickers);lset(CK,cache)}
+const CRIPTO={BTC:['bitcoin','Bitcoin'],ETH:['ethereum','Ethereum'],SOL:['solana','Solana']};
+if(!lget('jk.btcAdd',false)){if(!tickers.includes('BTC'))tickers.push('BTC');lset(AK,tickers);lset('jk.btcAdd',true)}
 const LIVRES=['PETR4','VALE3','MGLU3','ITUB4'];
 const token=()=>{try{return localStorage.getItem(TK)||''}catch(e){return''}};
 const pct=n=>(n>0?'+':'')+n.toFixed(2).replace('.',',')+'%';
@@ -417,7 +419,15 @@ function renderAcoes(){
   const ts=Object.values(cache).map(c=>c.em||0).filter(Boolean);
   $('#acoesAviso').textContent=ts.length?'Última consulta: '+hora(new Date(Math.max(...ts)).toISOString())+'. No plano grátis da brapi cada ação conta 1 consulta, com limite mensal.':'';
 }
+async function buscarCripto(t){
+  const [id,nome]=CRIPTO[t];let r,j=null;
+  try{r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids='+id+'&vs_currencies=brl&include_24hr_change=true&include_last_updated_at=true')}catch(e){return{err:'Sem conexão. Dentro do Claude o painel não funciona: use o link do GitHub Pages.',em:Date.now()}}
+  try{j=await r.json()}catch(e){}
+  const q=j&&j[id];if(!r.ok||!q||!(q.brl>0))return{err:r.status===429?'Muitas consultas. Tente em alguns minutos.':'Não foi possível obter a cotação.',em:Date.now()};
+  return{preco:Number(q.brl),var:Number(q.brl_24h_change)||0,nome:nome+' · variação 24h',hora:q.last_updated_at?new Date(q.last_updated_at*1000).toISOString():'',em:Date.now(),cripto:true}
+}
 async function buscar(t){
+  if(CRIPTO[t])return buscarCripto(t);
   const tk=token(),url='https://brapi.dev/api/quote/'+encodeURIComponent(t)+(tk?'?token='+encodeURIComponent(tk):'');
   let r;try{r=await fetch(url)}catch(e){return{err:'Sem conexão com a brapi. Dentro do Claude o painel não funciona: use o link do GitHub Pages.',em:Date.now()}}
   let j=null;try{j=await r.json()}catch(e){}
@@ -431,12 +441,12 @@ async function buscar(t){
 }
 async function carregarAcoes(forcar){
   renderAcoes();if(carregando)return;carregando=true;$('#atualizar').disabled=true;$('#atualizar').textContent='Atualizando…';
-  try{for(const t of tickers){const c=cache[t];if(!forcar&&c&&!c.err&&Date.now()-(c.em||0)<30*60*1000)continue;cache[t]=await buscar(t);lset(CK,cache);renderAcoes()}}
+  try{for(const t of tickers){const c=cache[t];if(!forcar&&c&&!c.err&&Date.now()-(c.em||0)<(CRIPTO[t]?5:30)*60*1000)continue;cache[t]=await buscar(t);lset(CK,cache);renderAcoes()}}
   finally{carregando=false;$('#atualizar').disabled=false;$('#atualizar').textContent='Atualizar';renderAcoes()}
 }
 $('#atualizar').addEventListener('click',()=>carregarAcoes(true));
 $('#addt').addEventListener('submit',e=>{e.preventDefault();const t=$('#novoT').value.trim().toUpperCase().replace(/\.SA$/,'');
-  if(!/^[A-Z]{4}\d{1,2}[A-Z]?$/.test(t)){toast('Use o código da B3, ex.: PETR4');return}
+  if(!CRIPTO[t]&&!/^[A-Z]{4}\d{1,2}[A-Z]?$/.test(t)){toast('Use o código da B3 (ex.: PETR4) ou BTC, ETH, SOL');return}
   if(tickers.includes(t)){toast(t+' já está na lista');return}
   tickers.push(t);lset(AK,tickers);$('#novoT').value='';carregarAcoes(false)});
 $('#acoes').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;tickers=tickers.filter(x=>x!==b.dataset.rm);delete cache[b.dataset.rm];lset(AK,tickers);lset(CK,cache);renderAcoes()});
