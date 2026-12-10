@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JK Finanças</title>
-<meta name="claude:search" content="JK Finanças: aplicativo simples de finanças pessoais para celular, em marrom e dourado: registre dívidas, contas a pagar e valores a receber com apelido, valor e vencimento, sem dados sensíveis. Mostra o saldo previsto do mês, atrasados e próximos vencimentos. Parecido com um controle de contas ou planilha de gastos em formato de app.">
+<meta name="claude:search" content="JK Finanças: aplicativo simples de finanças pessoais para celular, em marrom e dourado: registre dívidas, contas a pagar e valores a receber com apelido, valor e vencimento, sem dados sensíveis. Mostra o saldo previsto do mês, atrasados, próximos vencimentos e um painel de cotações de ações da B3 com atraso. Parecido com um controle de contas ou planilha de gastos em formato de app.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" type="image/png" href="icone-180.png">
@@ -128,6 +128,12 @@ textarea{width:100%;min-height:90px;border:1px solid var(--ln);border-radius:12p
 </style>
 <section id="v-ajustes" hidden>
   <div class="box">
+    <h3>Cotações de ações</h3>
+    <p class="note">MGLU3, PETR4, VALE3 e ITUB4 funcionam sem chave. Para outras ações, crie uma conta grátis em brapi.dev, copie sua chave (token) e cole aqui. Ela fica salva só neste aparelho.</p>
+    <label class="f"><span>Chave da brapi</span><input id="tok" type="password" autocomplete="off" placeholder="Cole sua chave"></label>
+    <div class="acts"><button class="btn" id="tokSalvar">Salvar chave</button><button class="btn sec" id="tokApagar">Apagar</button></div>
+  </div>
+  <div class="box">
     <h3>Onde ficam seus dados</h3>
     <p><span class="modo" id="modo">Carregando…</span></p>
     <p class="note" id="modoTxt"></p>
@@ -150,19 +156,45 @@ textarea{width:100%;min-height:90px;border:1px solid var(--ln);border-radius:12p
     <div class="acts"><button class="btn sec" id="importar">Importar</button></div>
   </div>
 </section>
+
+<style>
+.acoes-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 4px}
+.acoes-top h2{margin:0}
+.addt{display:flex;gap:8px;margin:12px 0 4px}
+.addt input{flex:1;height:46px;border:1px solid var(--ln);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px;text-transform:uppercase}
+.stk{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--ln)}
+.stk strong{display:block;font-size:17px;font-weight:800}
+.stk .nm{font-size:13px;color:var(--sl);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk .px{text-align:right}
+.stk .px b{display:block;font-size:18px;font-weight:800}
+.stk .px span{font-size:14px;font-weight:700}
+.up{color:var(--in)}.dn{color:var(--red)}.fl{color:var(--sl)}
+.stk .msg{font-size:13px;color:var(--red);white-space:normal}
+.x{width:44px;height:44px;border:0;background:none;border-radius:12px;font-size:22px;color:var(--sl)}
+.x:hover{background:var(--card)}
+.btn.sm{height:40px;padding:0 14px;font-size:14px}
+</style>
+<section id="v-acoes" hidden>
+  <div class="acoes-top"><h2>Ações</h2><button class="btn sm sec" id="atualizar">Atualizar</button></div>
+  <p class="note" id="acoesInfo">Cotações da B3 com atraso de até 30 minutos, via brapi.dev.</p>
+  <form class="addt" id="addt" novalidate><input id="novoT" maxlength="8" placeholder="Ex.: PETR4" aria-label="Código da ação" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>
+  <div id="acoes"></div>
+  <p class="note" id="acoesAviso"></p>
+</section>
 </main>
 
 <style>
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
-nav .wrap{display:grid;grid-template-columns:1fr 1fr 64px 1fr;align-items:center;height:68px;gap:4px}
+nav .wrap{display:grid;grid-template-columns:1fr 1fr 64px 1fr 1fr;align-items:center;height:68px;gap:4px}
 nav button{height:52px;border:0;background:none;font-size:13px;font-weight:700;color:var(--sl);border-radius:12px}
 nav button[aria-current=page]{color:var(--ink);background:var(--card)}
 #novo{width:56px;height:56px;border-radius:18px;background:var(--gold);color:var(--brown);font-size:30px;font-weight:700;justify-self:center;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 </style>
 <nav><div class="wrap">
   <button data-t="resumo" aria-current="page">Resumo</button>
-  <button data-t="lista">Lançamentos</button>
+  <button data-t="lista">Contas</button>
   <button id="novo" aria-label="Novo lançamento">+</button>
+  <button data-t="acoes">Ações</button>
   <button data-t="ajustes">Ajustes</button>
 </div></nav>
 
@@ -294,7 +326,7 @@ function render(){
   $('#modo').textContent=mode==='db'?'Salvo na sua conta':mode==='local'?'Salvo só neste aparelho':'Carregando…';
   $('#modoTxt').textContent=mode==='db'?'Seus lançamentos ficam numa área privada da sua conta: só você vê, e eles aparecem em qualquer aparelho onde você abrir este link. Seus amigos têm a área deles, separada.':mode==='local'?'Não foi possível usar a sua conta agora, então os dados ficam apenas neste navegador. Faça cópias de segurança com frequência.':'';
 }
-function show(t){tab=t;for(const v of ['resumo','lista','ajustes'])$('#v-'+v).hidden=v!==t;document.querySelectorAll('nav [data-t]').forEach(x=>{if(x.dataset.t===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});window.scrollTo(0,0)}
+function show(t){tab=t;for(const v of ['resumo','lista','acoes','ajustes'])$('#v-'+v).hidden=v!==t;document.querySelectorAll('nav [data-t]').forEach(x=>{if(x.dataset.t===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});window.scrollTo(0,0);if(t==='acoes')carregarAcoes(false)}
 
 $('#fCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
 function tipoSel(){return document.querySelector('input[name=tipo]:checked').value}
@@ -365,6 +397,51 @@ $('#importar').addEventListener('click',()=>{
     if(!ok.length)throw 0;put(ok);$('#imp').value='';toast(`${ok.length} lançamentos importados`);
   }catch(e){toast('Backup inválido. Cole o texto completo.')}
 });
+
+
+/* ===== Ações (brapi.dev) ===== */
+const AK='jk.acoes.v1',CK='jk.acoesCache.v1',TK='jk.brapiToken';
+const lget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let tickers=lget(AK,['BBSE3','MGLU3','CPLE11']),cache=lget(CK,{}),carregando=false;
+const LIVRES=['PETR4','VALE3','MGLU3','ITUB4'];
+const token=()=>{try{return localStorage.getItem(TK)||''}catch(e){return''}};
+const pct=n=>(n>0?'+':'')+n.toFixed(2).replace('.',',')+'%';
+function hora(iso){const d=new Date(iso);if(isNaN(d))return'';const h=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});return ymd(d)===today()?'hoje '+h:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+h}
+function renderAcoes(){
+  $('#acoes').innerHTML=tickers.length?tickers.map(t=>{const c=cache[t]||{};let dir='';
+    if(c.err)dir=`<div class="msg">${esc(c.err)}</div>`;else if(c.nome)dir=`<div class="nm">${esc(c.nome)}${c.hora?' · '+esc(hora(c.hora)):''}</div>`;else dir='<div class="nm">Carregando…</div>';
+    const px=c.preco!=null?`<div class="px num"><b>${esc(money(Math.round(c.preco*100)))}</b><span class="${c.var>0?'up':c.var<0?'dn':'fl'}">${esc(pct(c.var||0))}</span></div>`:'<div></div>';
+    return `<div class="stk"><div><strong>${esc(t)}</strong>${dir}</div>${px}<button class="x" data-rm="${esc(t)}" aria-label="Remover ${esc(t)}">×</button></div>`}).join(''):'<div class="vazio">Adicione o código de uma ação para acompanhar.</div>';
+  const ts=Object.values(cache).map(c=>c.em||0).filter(Boolean);
+  $('#acoesAviso').textContent=ts.length?'Última consulta: '+hora(new Date(Math.max(...ts)).toISOString())+'. No plano grátis da brapi cada ação conta 1 consulta, com limite mensal.':'';
+}
+async function buscar(t){
+  const tk=token(),url='https://brapi.dev/api/quote/'+encodeURIComponent(t)+(tk?'?token='+encodeURIComponent(tk):'');
+  let r;try{r=await fetch(url)}catch(e){return{err:'Sem conexão com a brapi. Dentro do Claude o painel não funciona: use o link do GitHub Pages.',em:Date.now()}}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok||!j||!Array.isArray(j.results)||!j.results.length){
+    if(r.status===401||r.status===403)return{err:LIVRES.includes(t)?'Chave inválida. Confira em Ajustes.':'Precisa da chave grátis da brapi. Configure em Ajustes.',em:Date.now()};
+    if(r.status===404)return{err:'Código não encontrado na B3.',em:Date.now()};
+    if(r.status===429)return{err:'Limite de consultas atingido. Tente mais tarde.',em:Date.now()};
+    return{err:(j&&j.message?String(j.message).slice(0,120):'Não foi possível obter a cotação.'),em:Date.now()}}
+  const q=j.results[0];
+  return{preco:Number(q.regularMarketPrice),var:Number(q.regularMarketChangePercent)||0,nome:String(q.longName||q.shortName||'').slice(0,60),hora:q.regularMarketTime||'',em:Date.now()}
+}
+async function carregarAcoes(forcar){
+  renderAcoes();if(carregando)return;carregando=true;$('#atualizar').disabled=true;$('#atualizar').textContent='Atualizando…';
+  try{for(const t of tickers){const c=cache[t];if(!forcar&&c&&!c.err&&Date.now()-(c.em||0)<30*60*1000)continue;cache[t]=await buscar(t);lset(CK,cache);renderAcoes()}}
+  finally{carregando=false;$('#atualizar').disabled=false;$('#atualizar').textContent='Atualizar';renderAcoes()}
+}
+$('#atualizar').addEventListener('click',()=>carregarAcoes(true));
+$('#addt').addEventListener('submit',e=>{e.preventDefault();const t=$('#novoT').value.trim().toUpperCase().replace(/\.SA$/,'');
+  if(!/^[A-Z]{4}\d{1,2}[A-Z]?$/.test(t)){toast('Use o código da B3, ex.: PETR4');return}
+  if(tickers.includes(t)){toast(t+' já está na lista');return}
+  tickers.push(t);lset(AK,tickers);$('#novoT').value='';carregarAcoes(false)});
+$('#acoes').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;tickers=tickers.filter(x=>x!==b.dataset.rm);delete cache[b.dataset.rm];lset(AK,tickers);lset(CK,cache);renderAcoes()});
+$('#tok').value=token();
+$('#tokSalvar').addEventListener('click',()=>{const v=$('#tok').value.trim();if(!/^[A-Za-z0-9_\-]{6,200}$/.test(v)){toast('Chave inválida');return}try{localStorage.setItem(TK,v)}catch(e){}for(const k in cache)if(cache[k].err)delete cache[k];lset(CK,cache);toast('Chave salva neste aparelho')});
+$('#tokApagar').addEventListener('click',()=>{try{localStorage.removeItem(TK)}catch(e){}$('#tok').value='';toast('Chave apagada')});
 
 function fallback(){if(mode==='db')return;mode='local';items=loadLocal();render()}
 (async()=>{

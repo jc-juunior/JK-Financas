@@ -11,6 +11,7 @@ App simples de finanças pessoais para celular: registre **dívidas**, **contas 
 - Filtros: a pagar, a receber, dívidas, atrasados
 - Bloqueio de números longos (CPF, cartão, conta) nas descrições
 - Backup e restauração por texto (copiar/colar)
+- Painel de ações da B3 (BBSE3, MGLU3, CPLE11…) com cotações via brapi.dev, atraso de até 30 minutos
 - Tema claro e escuro, nas cores da marca JK
 
 ## Arquivos
@@ -41,4 +42,8 @@ Abra o `index.html` no navegador. Não precisa instalar nada.
 ## Próximos passos
 
 - Empacotar para Android e iOS (Capacitor)
+
+## Cotações de ações
+
+O painel usa a API gratuita da [brapi.dev](https://brapi.dev). MGLU3, PETR4, VALE3 e ITUB4 funcionam sem chave; para outras ações, cada pessoa cria uma conta grátis, gera sua chave e cola em **Ajustes → Cotações de ações**. A chave fica salva só no aparelho, nunca no código. O painel só funciona fora do Claude (ex.: GitHub Pages).
 - Lembretes de vencimento no celular
