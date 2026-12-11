@@ -13,6 +13,7 @@ App simples de finanças pessoais para celular: registre **dívidas**, **contas 
 - Backup e restauração por texto (copiar/colar)
 - Painel de ações da B3 (BBSE3, MGLU3, PETR4…) com cotações via brapi.dev, atraso de até 30 minutos
 - Bitcoin, Ethereum e Solana em reais, com variação de 24h (CoinGecko, sem chave)
+- Login com Google ou e-mail e senha, com sincronização entre aparelhos (Firebase)
 - Tema claro e escuro, nas cores da marca JK
 
 ## Arquivos
@@ -48,3 +49,9 @@ Abra o `index.html` no navegador. Não precisa instalar nada.
 
 O painel usa a API gratuita da [brapi.dev](https://brapi.dev). MGLU3, PETR4, VALE3 e ITUB4 funcionam sem chave; para outras ações, cada pessoa cria uma conta grátis, gera sua chave e cola em **Ajustes → Cotações de ações**. A chave fica salva só no aparelho, nunca no código. O painel só funciona fora do Claude (ex.: GitHub Pages).
 - Lembretes de vencimento no celular
+
+## Login e sincronização (Firebase)
+
+- `firebase-config.js`: dados do projeto Firebase. Enquanto estiver `null`, o app funciona sem login, salvando só no aparelho.
+- `firestore.rules`: regras de segurança. Cada usuário só acessa `users/{seu-id}/lancamentos`.
+- No Firebase: ative **Authentication** (Google e E-mail/senha), crie o **Firestore**, cole as regras e adicione `jc-juunior.github.io` em **Authentication → Settings → Authorized domains**.

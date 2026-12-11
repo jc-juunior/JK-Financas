@@ -65,6 +65,7 @@ h2{font-family:"Cormorant Garamond",Georgia,serif;font-size:24px;font-weight:700
 </style>
 <main class="wrap">
 <section id="v-resumo">
+  <div class="migra" id="migra" hidden><p id="migraTxt"></p><div class="acts"><button class="btn" id="migraSim">Enviar para minha conta</button><button class="btn sec" id="migraNao">Agora não</button></div></div>
   <div class="hero">
     <small>Saldo previsto do mês</small>
     <div class="big num" id="saldo">R$ 0,00</div>
@@ -136,6 +137,8 @@ textarea{width:100%;min-height:90px;border:1px solid var(--ln);border-radius:12p
   <div class="box">
     <h3>Onde ficam seus dados</h3>
     <p><span class="modo" id="modo">Carregando…</span></p>
+    <p id="conta" hidden></p>
+    <div class="acts" id="sairW" hidden><button class="btn sec" id="sair">Sair da conta</button></div>
     <p class="note" id="modoTxt"></p>
   </div>
   <div class="box">
@@ -258,6 +261,37 @@ nav button[aria-current=page]{color:var(--ink);background:var(--card)}
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<style>
+.login{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;display:flex;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
+.login[hidden]{display:none}
+.lg{width:100%;max-width:400px}
+.lg h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:44px;line-height:1.05;margin:0;color:var(--y);text-align:center}
+.lg .sub{text-align:center;color:var(--sl);margin:6px 0 24px;font-size:15px}
+.gbtn{width:100%;height:50px;border-radius:12px;border:1px solid var(--ln);background:#fff;color:#1f1f1f;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+.ou{display:flex;align-items:center;gap:10px;color:var(--sl);font-size:13px;margin:18px 0 4px}
+.ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--ln)}
+.lg .btn{width:100%;margin-top:14px;background:var(--gold);color:var(--brown)}
+.lg .lnk{background:none;border:0;color:var(--sl);font-size:14px;font-weight:600;text-decoration:underline;padding:10px 0;width:100%}
+.migra{background:var(--card);border-radius:16px;padding:14px;margin-top:14px}
+.migra p{margin:0 0 8px;font-size:15px}
+</style>
+<div class="login" id="login" hidden>
+  <form class="lg" id="lgForm" novalidate>
+    <h1>JK Finanças</h1>
+    <p class="sub">Entre para ver suas contas em qualquer aparelho.</p>
+    <button type="button" class="gbtn" id="lgGoogle"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com Google</button>
+    <div class="ou">ou com e-mail</div>
+    <label class="f"><span>E-mail</span><input id="lgEmail" type="email" autocomplete="email" inputmode="email"></label>
+    <label class="f"><span>Senha</span><input id="lgSenha" type="password" autocomplete="current-password" minlength="6"></label>
+    <p class="err" id="lgErr" role="alert"></p>
+    <button class="btn" type="submit" id="lgEntrar">Entrar</button>
+    <button type="button" class="btn sec" id="lgCriar" style="background:none;color:var(--ink);border:1px solid var(--ln)">Criar conta</button>
+    <button type="button" class="lnk" id="lgEsqueci">Esqueci minha senha</button>
+  </form>
+</div>
+<script>window.FIREBASE_CONFIG=window.FIREBASE_CONFIG||null</script>
+<script src="firebase-config.js"></script>
+
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -285,11 +319,13 @@ async function put(list){
   for(const it of list){const k=items.findIndex(x=>x.id===it.id);if(k>=0)items[k]=it;else items.push(it)}
   render();
   if(mode==='db'){for(const it of list){try{await col.doc(it.id).set(it)}catch(e){toast('Falha ao salvar. Verifique a conexão.')}}}
+  else if(mode==='fb'){for(const it of list){try{await FB.F.setDoc(FB.F.doc(FB.fs,'users',FB.uid,'lancamentos',it.id),it)}catch(e){toast('Falha ao salvar. Verifique a conexão.')}}}
   else saveLocal();
 }
 async function remove(ids){
   ids=[].concat(ids);items=items.filter(x=>!ids.includes(x.id));render();
-  if(mode==='db'){for(const id of ids){try{await col.doc(id).delete()}catch(e){toast('Falha ao excluir.')}}}else saveLocal();
+  if(mode==='db'){for(const id of ids){try{await col.doc(id).delete()}catch(e){toast('Falha ao excluir.')}}}
+  else if(mode==='fb'){for(const id of ids){try{await FB.F.deleteDoc(FB.F.doc(FB.fs,'users',FB.uid,'lancamentos',id))}catch(e){toast('Falha ao excluir.')}}}else saveLocal();
 }
 const futuros=it=>items.filter(i=>it.grupo&&i.grupo===it.grupo&&i.venc>it.venc&&!i.pago);
 
@@ -323,8 +359,9 @@ function render(){
   $('#lista').innerHTML=lst.length?lst.map(rowHTML).join(''):`<div class="vazio">Nenhum lançamento ${filtro==='atrasado'?'atrasado':'neste mês'}.</div>`;
   const s=sum(lst.filter(i=>!isOut(i)))-sum(lst.filter(isOut));
   $('#totLista').innerHTML=lst.length?`<span>${lst.length} lançamento${lst.length>1?'s':''}</span><span class="num">${esc(money(s))}</span>`:'';
-  $('#modo').textContent=mode==='db'?'Salvo na sua conta':mode==='local'?'Salvo só neste aparelho':'Carregando…';
-  $('#modoTxt').textContent=mode==='db'?'Seus lançamentos ficam numa área privada da sua conta: só você vê, e eles aparecem em qualquer aparelho onde você abrir este link. Seus amigos têm a área deles, separada.':mode==='local'?'Não foi possível usar a sua conta agora, então os dados ficam apenas neste navegador. Faça cópias de segurança com frequência.':'';
+  $('#modo').textContent=mode==='fb'?'Sincronizado na sua conta':mode==='db'?'Salvo na sua conta':mode==='local'?'Salvo só neste aparelho':'Carregando…';
+  $('#conta').hidden=$('#sairW').hidden=mode!=='fb';if(mode==='fb')$('#conta').textContent='Conectado como '+(FB.email||'sua conta');
+  $('#modoTxt').textContent=mode==='fb'?'Seus lançamentos ficam guardados na nuvem, na sua conta: só você vê, e eles aparecem em qualquer aparelho em que você entrar. Seus amigos têm a área deles, separada.':mode==='db'?'Seus lançamentos ficam numa área privada da sua conta: só você vê, e eles aparecem em qualquer aparelho onde você abrir este link. Seus amigos têm a área deles, separada.':mode==='local'?'Não foi possível usar a sua conta agora, então os dados ficam apenas neste navegador. Faça cópias de segurança com frequência.':'';
 }
 function show(t){tab=t;for(const v of ['resumo','lista','acoes','ajustes'])$('#v-'+v).hidden=v!==t;document.querySelectorAll('nav [data-t]').forEach(x=>{if(x.dataset.t===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});window.scrollTo(0,0);if(t==='acoes')carregarAcoes(false)}
 
@@ -455,6 +492,43 @@ $('#tok').value=token();
 $('#tokSalvar').addEventListener('click',()=>{const v=$('#tok').value.trim();if(!/^[A-Za-z0-9_\-]{6,200}$/.test(v)){toast('Chave inválida');return}try{localStorage.setItem(TK,v)}catch(e){}for(const k in cache)if(cache[k].err)delete cache[k];lset(CK,cache);toast('Chave salva neste aparelho')});
 $('#tokApagar').addEventListener('click',()=>{try{localStorage.removeItem(TK)}catch(e){}$('#tok').value='';toast('Chave apagada')});
 
+/* ===== Login e sincronização (Firebase) ===== */
+let FB=null,unsubFB=null,lgCriar=false;
+const valido=i=>i&&i.venc&&TIPOS[i.tipo];
+const ERR={'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'Não existe conta com esse e-mail.','auth/email-already-in-use':'Já existe uma conta com esse e-mail. Toque em Entrar.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos.','auth/network-request-failed':'Sem conexão com a internet.','auth/unauthorized-domain':'Este endereço ainda não foi autorizado no Firebase.'};
+const lgErro=e=>{const c=e&&e.code;if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return;$('#lgErr').textContent=ERR[c]||'Não foi possível entrar. Tente de novo.'};
+async function initFirebase(){
+  mode='loading';render();
+  const base='https://www.gstatic.com/firebasejs/10.12.2/';
+  let app,A,F;
+  try{[app,A,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')])}catch(e){toast('Não foi possível carregar o login. Usando dados deste aparelho.');fallback();return}
+  const fa=app.initializeApp(window.FIREBASE_CONFIG);
+  FB={A,F,auth:A.getAuth(fa),fs:F.getFirestore(fa),uid:null,email:''};
+  FB.auth.languageCode='pt';
+  A.getRedirectResult(FB.auth).catch(lgErro);
+  A.onAuthStateChanged(FB.auth,u=>{
+    if(unsubFB){unsubFB();unsubFB=null}
+    if(!u){FB.uid=null;mode='login';items=[];$('#login').hidden=false;render();return}
+    $('#login').hidden=true;FB.uid=u.uid;FB.email=u.email||'';
+    const c=F.collection(FB.fs,'users',u.uid,'lancamentos');
+    unsubFB=F.onSnapshot(c,snap=>{mode='fb';items=snap.docs.map(d=>({...d.data(),id:d.id})).filter(valido);render();
+      const loc=loadLocal().filter(valido);
+      if(!snap.metadata.fromCache&&loc.length&&!lget('jk.migrado.'+u.uid,false)){$('#migraTxt').textContent=`Você tem ${loc.length} lançamento${loc.length>1?'s':''} salvo${loc.length>1?'s':''} só neste aparelho. Quer enviar para a sua conta?`;$('#migra').hidden=false}
+    },e=>toast('Erro ao carregar seus dados ('+(e.code||'')+').'));
+  });
+}
+$('#lgGoogle').addEventListener('click',async()=>{if(!FB)return;$('#lgErr').textContent='';const p=new FB.A.GoogleAuthProvider();try{await FB.A.signInWithPopup(FB.auth,p)}catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){try{await FB.A.signInWithRedirect(FB.auth,p)}catch(e2){lgErro(e2)}}else lgErro(e)}});
+async function lgEmail(criar){if(!FB)return;$('#lgErr').textContent='';const em=$('#lgEmail').value.trim(),se=$('#lgSenha').value;
+  if(!/^\S+@\S+\.\S+$/.test(em)){$('#lgErr').textContent='Digite um e-mail válido.';return}
+  if(se.length<6){$('#lgErr').textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  try{criar?await FB.A.createUserWithEmailAndPassword(FB.auth,em,se):await FB.A.signInWithEmailAndPassword(FB.auth,em,se);$('#lgSenha').value=''}catch(e){lgErro(e)}}
+$('#lgForm').addEventListener('submit',e=>{e.preventDefault();lgEmail(false)});
+$('#lgCriar').addEventListener('click',()=>lgEmail(true));
+$('#lgEsqueci').addEventListener('click',async()=>{if(!FB)return;const em=$('#lgEmail').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){$('#lgErr').textContent='Digite seu e-mail acima e toque de novo.';return}try{await FB.A.sendPasswordResetEmail(FB.auth,em);$('#lgErr').textContent='';toast('Enviamos um link para redefinir a senha.')}catch(e){lgErro(e)}});
+$('#sair').addEventListener('click',()=>{if(FB)FB.A.signOut(FB.auth)});
+$('#migraSim').addEventListener('click',async()=>{const loc=loadLocal().filter(valido);$('#migra').hidden=true;lset('jk.migrado.'+FB.uid,true);await put(loc);toast(`${loc.length} lançamentos enviados para a sua conta`)});
+$('#migraNao').addEventListener('click',()=>{$('#migra').hidden=true;lset('jk.migrado.'+FB.uid,true)});
+
 function fallback(){if(mode==='db')return;mode='local';items=loadLocal();render()}
 (async()=>{
   const timer=setTimeout(fallback,10000);
@@ -465,7 +539,7 @@ function fallback(){if(mode==='db')return;mode='local';items=loadLocal();render(
     const uid=await user.id();if(!uid)throw 0;
     col=db.collection('data/users/'+uid);
     col.onSnapshot(snap=>{clearTimeout(timer);mode='db';items=snap.docs.map(d=>{const v=d.data()||{};return{...v,id:v.id||d.id}}).filter(i=>i.venc&&TIPOS[i.tipo]);render()},()=>{clearTimeout(timer);col=null;fallback()});
-  }catch(e){clearTimeout(timer);fallback()}
+  }catch(e){clearTimeout(timer);if(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey)initFirebase();else fallback()}
 })();
 render();
 }
